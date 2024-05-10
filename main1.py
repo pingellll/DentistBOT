@@ -7,7 +7,7 @@ from UserClass import *
 TOKEN = '7116960867:AAFfHg4W_nqeB980ON60tqcCQf-WZH2uA9Y'
 RECORD_FILE = "patient_records.txt"
 
-# Создание объекта бота
+# Создание объекта бота аййааааааа
 bot = telebot.TeleBot(TOKEN)
 
 # Фейковые данные для дат и времени
