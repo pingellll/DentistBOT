@@ -1,0 +1,199 @@
+import telebot
+from telebot import types
+from table_parse import *
+from UserClass import *
+
+# Токен вашего бота
+TOKEN = '7116960867:AAFfHg4W_nqeB980ON60tqcCQf-WZH2uA9Y'
+RECORD_FILE = "patient_records.txt"
+
+# Создание объекта бота
+bot = telebot.TeleBot(TOKEN)
+
+# Фейковые данные для дат и времени
+dates = dict()
+users = dict()
+portfolios = ["Профессиональная гигиена", "Фторирование", "Отбеливание", "Лечение кариеса", "Художественная реставрация", "Удаление", "Прицельный снимок", "Коронка/накладка/винир exam", "ИмплантантOsstem",
+             "Имплантант Any ridge", "Коронка на имплантант цирконий", "Лечение и пломбировка одного канала", "Build up", "Элайнеры"]
+# Переменные для хранения времени записи пациентов
+booked_times = []
+
+# Главное меню
+@bot.message_handler(commands=['start'])
+def start(message):
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    markup.row(types.KeyboardButton('Услуги'), types.KeyboardButton('Записаться'))
+    markup.row(types.KeyboardButton('Связаться'), types.KeyboardButton('Портфолио'))
+    markup.row(types.KeyboardButton('Система лояльности'), types.KeyboardButton('Мои записи'))
+    bot.send_message(message.chat.id, "Выберите пункт меню:", reply_markup=markup)
+
+# Обработка кнопки "Услуги" в главном меню
+@bot.message_handler(func=lambda message: message.text == 'Услуги')
+def menu_options(message):
+    bot.send_message(message.chat.id, "Список услуг:")
+    for service in portfolios:
+        bot.send_message(message.chat.id, service)
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    markup.row(types.KeyboardButton('Задать вопрос'), types.KeyboardButton('Записаться'))
+    markup.row(types.KeyboardButton('Назад'))
+    bot.send_message(message.chat.id, "Выберите действие:", reply_markup=markup)
+
+# Обработка кнопки "Назад" в меню "Услуги"
+@bot.message_handler(func=lambda message: message.text == 'Назад')
+def back_to_main_menu(message):
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    markup.row(types.KeyboardButton('Услуги'), types.KeyboardButton('Записаться'))
+    markup.row(types.KeyboardButton('Связаться'), types.KeyboardButton('Портфолио'))
+    markup.row(types.KeyboardButton('Система лояльности'), types.KeyboardButton('Мои записи'))
+    bot.send_message(message.chat.id, "Выберите пункт меню:", reply_markup=markup)
+
+# Обработка кнопки "Записаться" в главном меню
+@bot.message_handler(func=lambda message: message.text == 'Записаться')
+def make_appointment_main_menu(message):
+    global users
+    users[message.from_user.id] = UserClass(message.from_user.id, message.from_user.username)
+    show_dates(message.chat.id)
+
+# Обработка кнопки "Связаться" в главном меню
+@bot.message_handler(func=lambda message: message.text == 'Связаться')
+def contact_us_main_menu(message):
+    bot.send_message(message.chat.id, "Напиши вопрос")
+    bot.register_next_step_handler(message, send_question)
+
+# Обработка кнопки "Портфолио" в главном меню
+@bot.message_handler(func=lambda message: message.text == 'Портфолио')
+def portfolio_main_menu(message):
+    show_portfolio(message.chat.id)
+
+# Обработка кнопки "Система лояльности" в главном меню
+@bot.message_handler(func=lambda message: message.text == 'Система лояльности')
+def loyaly_main_menu(message):
+    bot.send_message(message.chat.id, "В разработке")
+    start(message)
+
+
+#Отображение записей пользователя
+@bot.message_handler(func=lambda message: message.text == 'Мои записи')
+def show_records(message):
+    user_records = search_recordings(RECORD_FILE, message.from_user.id)
+
+    if not user_records:
+        bot.send_message(message.chat.id, "Похоже, у тебя нет записей...")
+
+    else:
+        for record in user_records:
+            bot.send_message(message.chat.id, record)
+
+    start(message)
+
+# Обработка кнопки "Связаться" в меню "Услуги"
+@bot.message_handler(func=lambda message: message.text == 'Задать вопрос', content_types=['text'])
+def contact_us_services_menu(message):
+    bot.send_message(message.chat.id, "Напиши вопрос")
+    bot.register_next_step_handler(message, send_question)
+
+# Обработка кнопки "Записаться" в меню "Услуги"
+@bot.message_handler(func=lambda message: message.text == 'Записаться', content_types=['text'])
+def make_appointment_services_menu(message):
+    global users
+    users[message.from_user.id] = UserClass(message.from_user.id, message.from_user.username)
+
+    show_dates(message.chat.id)
+
+# Отображение доступных дат
+def show_dates(chat_id):
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    global dates
+    dates = run_operation(OPERATION_SEARCH)
+
+    for date in dates.keys():
+        markup.row(types.KeyboardButton(date))
+    markup.row(types.KeyboardButton('Назад'))
+    bot.send_message(chat_id, "Выберите дату:", reply_markup=markup)
+
+# Обработка выбора даты и отображение доступного времени
+@bot.message_handler(func=lambda message: message.text in dates.keys())
+def show_times(message):
+    global dates, users
+    users[message.from_user.id].date = message.text
+    date = message.text
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    for time in dates[date]:
+        markup.row(types.KeyboardButton(time))
+    markup.row(types.KeyboardButton('Назад в меню даты'))
+    bot.send_message(message.chat.id, "Выберите время:", reply_markup=markup)
+
+# Обработка кнопки "Назад в меню даты" в меню "Записаться"
+@bot.message_handler(func=lambda message: message.text == 'Назад в меню даты')
+def back_to_date(message):
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    for d in dates.keys():
+        markup.row(types.KeyboardButton(d))
+    markup.row(types.KeyboardButton('Назад'))
+    bot.send_message(message.chat.id, "Выберите дату:", reply_markup=markup)
+
+# Обработка выбора времени и запрос данных для записи
+@bot.message_handler(func=lambda message: message.text in dates[users[message.from_user.id].date])
+def request_info(message):
+    global dates, users
+    users[message.from_user.id].time = message.text
+    date = users[message.from_user.id].date
+    time = message.text
+    if run_operation(OPERATION_CLOSE, str(date) + DELIMITER + str(time)):
+        booked_times.append(time)
+        bot.send_message(message.chat.id, "Введите ваше ФИО и мобильный телефон:")
+        bot.register_next_step_handler(message, process_info)
+    else:
+        bot.send_message(message.chat.id, "Выбранное время уже занято, выберите другое.")
+
+# Функция для сохранения информации о пациенте в текстовый файл
+'''def add_patient_info(file_path, data):
+    with open(file_path, 'a') as file:
+        file.write(data + '\n')'''
+
+# Функция для обработки введенной информации и завершения записи пациента
+def process_info(message):
+    global users
+
+    fname, mname, lname = message.text.split()
+    users[message.from_user.id].fname = fname
+    users[message.from_user.id].mname = mname
+    users[message.from_user.id].lname = lname
+
+    users[message.from_user.id].record(RECORD_FILE)
+
+    bot.send_message(message.chat.id, "Запись успешно принята!", reply_markup=types.ReplyKeyboardRemove())
+    start(message)  # Возвращение в главное меню
+
+# Отправка вопроса специалисту
+def send_question(message):
+    question = message.text
+    if question in ['Назад', 'Записаться', 'Связаться', 'Услуги', 'Система лояльности', 'Портфолио']:
+        start(message)
+    else:
+        specialist_id = '729156934'  # ID специалиста для отправки сообщения
+        bot.send_message(specialist_id, f"Вопрос от пользователя {message.from_user.first_name}: {question}")
+        bot.send_message(message.chat.id, "Вопрос отправлен, жди ответ")
+        bot.register_next_step_handler(message, check_answer)
+
+# Проверка ответа специалиста
+def check_answer(message):
+    user_id = message.chat.id
+    if user_id != '729156934': #Сюда вставляем ID пользователя которому приходит вопрос от пациента
+        bot.send_message(user_id, f"Ответ специалиста: {message.text}")
+    else:
+        bot.send_message(user_id, "Специалист ответил на вопрос")
+    start(message)  # Возвращение в главное меню
+
+#Обработка кнопки Портфолио в главном меню
+@bot.message_handler(func=lambda message: message.text in portfolios)
+def show_portfolio(chat_id):
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    for portfolio in portfolios:
+        markup.row(types.KeyboardButton(portfolio))
+    markup.row(types.KeyboardButton('Назад'))
+    bot.send_message(chat_id, "Выберите услугу:", reply_markup=markup)
+
+# Запуск бота
+bot.polling()
