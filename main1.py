@@ -142,18 +142,47 @@ def request_info(message):
     time = message.text
     if run_operation(OPERATION_CLOSE, str(date) + DELIMITER + str(time)):
         booked_times.append(time)
-        bot.send_message(message.chat.id, "Введите ваше ФИО и мобильный телефон:")
+        bot.send_message(message.chat.id, "Введите ваше ФИО:")
         bot.register_next_step_handler(message, process_info)
     else:
         bot.send_message(message.chat.id, "Выбранное время уже занято, выберите другое.")
 
-# Функция для сохранения информации о пациенте в текстовый файл
-'''def add_patient_info(file_path, data):
-    with open(file_path, 'a') as file:
-        file.write(data + '\n')'''
 
-# Функция для обработки введенной информации и завершения записи пациента
+# Завершение записи
+def end_booking(message, phone):
+    global users
+    users[message.from_user.id].phone = phone
+
+    users[message.from_user.id].record(RECORD_FILE)
+
+    bot.send_message(message.chat.id, "Запись успешно принята!", reply_markup=types.ReplyKeyboardRemove())
+    start(message)  # Возвращение в главное меню
+
+
+# Функция для обработки номера телефона
+def process_phone(message):
+    # TODO: краш на кривых данных
+
+    phone = message.text
+
+    '''Подгоняем кривой номер под правильный формат (+7 и 10 цифр)'''
+    if phone[0] == '8' and len(phone) == 11:
+        phone = "+7" + phone[1::]
+        end_booking(message, phone)
+    elif len(phone) == 10:
+        phone = "+7" + phone
+        end_booking(message, phone)
+    elif phone[0:2] == "+7" and len(phone) == 12:
+        end_booking(message, phone)
+    else:
+        bot.send_message(message.chat.id, "Как как? Извините, не расслышал)", reply_markup=types.ReplyKeyboardRemove())
+        bot.register_next_step_handler(message, process_phone)
+
+
+# Функция для обработки введенной информации (ФИО)
 def process_info(message):
+    # TODO: краш на кривых данных
+
     global users
 
     fname, mname, lname = message.text.split()
@@ -161,10 +190,10 @@ def process_info(message):
     users[message.from_user.id].mname = mname
     users[message.from_user.id].lname = lname
 
-    users[message.from_user.id].record(RECORD_FILE)
+    bot.send_message(message.chat.id, "Еще чуть-чуть... Введите свой номер телефона (начиная с +7):",
+                     reply_markup=types.ReplyKeyboardRemove())
+    bot.register_next_step_handler(message, process_phone)
 
-    bot.send_message(message.chat.id, "Запись успешно принята!", reply_markup=types.ReplyKeyboardRemove())
-    start(message)  # Возвращение в главное меню
 
 # Отправка вопроса специалисту
 def send_question(message):
