@@ -9,7 +9,7 @@ RECORD_FILE = "patient_records.txt"
 EXPERT_ID = '739758783'
 QUESTIONS_FILE = "questions.txt"
 
-# Создание объекта бота
+# Создание объекта бота аййааааааа
 bot = telebot.TeleBot(TOKEN)
 
 # Фейковые данные для дат и времени
