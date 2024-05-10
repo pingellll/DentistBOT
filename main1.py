@@ -54,7 +54,7 @@ def make_appointment_main_menu(message):
     users[message.from_user.id] = UserClass(message.from_user.id, message.from_user.username)
     show_dates(message.chat.id)
 
-# Обработка кнопки "Связаться" в главном меню
+# Обработка кнопки "Связаться" в главном меню аййааааа
 @bot.message_handler(func=lambda message: message.text == 'Связаться')
 def contact_us_main_menu(message):
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
