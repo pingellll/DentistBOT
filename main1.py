@@ -9,7 +9,7 @@ RECORD_FILE = "patient_records.txt"
 EXPERT_ID = '739758783'
 QUESTIONS_FILE = "questions.txt"
 
-# Создание объекта бота аййааааааа
+# Создание объекта бота
 bot = telebot.TeleBot(TOKEN)
 
 # Фейковые данные для дат и времени
@@ -30,9 +30,8 @@ def start(message):
 # Обработка кнопки "Услуги" в главном меню
 @bot.message_handler(func=lambda message: message.text == 'Услуги')
 def menu_options(message):
-    bot.send_message(message.chat.id, "Список услуг:")
-    for service in portfolios:
-        bot.send_message(message.chat.id, service)
+    PHOTO_FILE = open('pricelist.png', 'rb')
+    bot.send_photo(message.chat.id, PHOTO_FILE)
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
     markup.row(types.KeyboardButton('Задать вопрос'), types.KeyboardButton('Записаться'))
     markup.row(types.KeyboardButton('Назад'))
