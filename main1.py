@@ -6,6 +6,8 @@ from UserClass import *
 # Токен вашего бота
 TOKEN = '7116960867:AAFfHg4W_nqeB980ON60tqcCQf-WZH2uA9Y'
 RECORD_FILE = "patient_records.txt"
+EXPERT_ID = '739758783'
+QUESTIONS_FILE = "questions.txt"
 
 # Создание объекта бота
 bot = telebot.TeleBot(TOKEN)
@@ -15,8 +17,6 @@ dates = dict()
 users = dict()
 portfolios = ["Профессиональная гигиена", "Фторирование", "Отбеливание", "Лечение кариеса", "Художественная реставрация", "Удаление", "Прицельный снимок", "Коронка/накладка/винир exam", "ИмплантантOsstem",
              "Имплантант Any ridge", "Коронка на имплантант цирконий", "Лечение и пломбировка одного канала", "Build up", "Элайнеры"]
-# Переменные для хранения времени записи пациентов
-booked_times = []
 
 # Главное меню
 @bot.message_handler(commands=['start'])
@@ -57,7 +57,11 @@ def make_appointment_main_menu(message):
 # Обработка кнопки "Связаться" в главном меню
 @bot.message_handler(func=lambda message: message.text == 'Связаться')
 def contact_us_main_menu(message):
-    bot.send_message(message.chat.id, "Напиши вопрос")
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    markup.row(types.KeyboardButton("Я передумал"))  # TODO: Придумайте норм название для этой команды
+
+    bot.send_message(message.chat.id, "Напиши вопрос", reply_markup=markup)
+
     bot.register_next_step_handler(message, send_question)
 
 # Обработка кнопки "Портфолио" в главном меню
@@ -89,8 +93,12 @@ def show_records(message):
 # Обработка кнопки "Связаться" в меню "Услуги"
 @bot.message_handler(func=lambda message: message.text == 'Задать вопрос', content_types=['text'])
 def contact_us_services_menu(message):
-    bot.send_message(message.chat.id, "Напиши вопрос")
-    bot.register_next_step_handler(message, send_question)
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    markup.row(types.KeyboardButton("Я передумал"))  # TODO: Придумайте норм название для этой команды
+
+    bot.send_message(message.chat.id, "Напиши вопрос", reply_markup=markup)
+
+    bot.register_next_step_handler(message, send_question_us)
 
 # Обработка кнопки "Записаться" в меню "Услуги"
 @bot.message_handler(func=lambda message: message.text == 'Записаться', content_types=['text'])
@@ -133,15 +141,22 @@ def back_to_date(message):
     markup.row(types.KeyboardButton('Назад'))
     bot.send_message(message.chat.id, "Выберите дату:", reply_markup=markup)
 
+
+def check_active_user(message):
+    try:
+        if message.text in dates[users[message.from_user.id].date]:
+            return True
+    except:
+        return False
+
 # Обработка выбора времени и запрос данных для записи
-@bot.message_handler(func=lambda message: message.text in dates[users[message.from_user.id].date])
+@bot.message_handler(func=lambda message: check_active_user(message))
 def request_info(message):
     global dates, users
     users[message.from_user.id].time = message.text
     date = users[message.from_user.id].date
     time = message.text
     if run_operation(OPERATION_CLOSE, str(date) + DELIMITER + str(time)):
-        booked_times.append(time)
         bot.send_message(message.chat.id, "Введите ваше ФИО:")
         bot.register_next_step_handler(message, process_info)
     else:
@@ -198,19 +213,54 @@ def process_info(message):
 # Отправка вопроса специалисту
 def send_question(message):
     question = message.text
-    if question in ['Назад', 'Записаться', 'Связаться', 'Услуги', 'Система лояльности', 'Портфолио']:
+    if question == "Я передумал":
+        print("question amended")
         start(message)
-    else:
-        specialist_id = '729156934'  # ID специалиста для отправки сообщения
-        bot.send_message(specialist_id, f"Вопрос от пользователя {message.from_user.first_name}: {question}")
-        bot.send_message(message.chat.id, "Вопрос отправлен, жди ответ")
-        bot.register_next_step_handler(message, check_answer)
 
-# Проверка ответа специалиста
+    else:
+        print("question accepted")
+        ask_msg = bot.send_message(EXPERT_ID, f"Вопрос от пользователя"
+                                    f" {message.from_user.first_name}: {question}")
+
+        with open(QUESTIONS_FILE, "a") as f:
+            f.write(" ".join([str(message.chat.id), message.from_user.first_name,
+                              str(message.message_id), str(ask_msg.message_id), message.text]) + DELIMITER)
+
+
+        bot.send_message(message.chat.id, "Вопрос отправлен, жди ответ")
+        start(message)
+
+
+def send_question_us(message):
+    if message.text == "Я передумал":
+        menu_options(message)
+    else:
+        send_question(message)
+
 def check_answer(message):
-    user_id = message.chat.id
-    if user_id != '729156934': #Сюда вставляем ID пользователя которому приходит вопрос от пациента
-        bot.send_message(user_id, f"Ответ специалиста: {message.text}")
+    print("checking answer")
+    if str(message.from_user.id) == EXPERT_ID:
+        print("expert answers")
+        replied_id = message.reply_to_message.id
+        with open(QUESTIONS_FILE) as f:
+            text = f.read().split(DELIMITER)
+            for line in text:
+                if line.split()[3] == str(replied_id):
+                    return line
+    return -1
+
+
+# Ответ специалиста
+# TODO: Какое-то гавно написал тут...
+@bot.message_handler(func=lambda message: check_answer(message) != -1)
+def give_answer(message):
+    user_id, usr_fname, msg_id, exp_msg_id, *msg = check_answer(message).split()
+    print(user_id, usr_fname, msg_id, exp_msg_id, msg)
+    if user_id != EXPERT_ID:
+        print("sending answer to user")
+        bot.send_message(user_id, f"Ответ на твой вопрос:\n" + " ".join(msg) +
+                         "\n Уже здесь! Вот он:\n" + message.text)
+
     else:
         bot.send_message(user_id, "Специалист ответил на вопрос")
     start(message)  # Возвращение в главное меню
@@ -223,6 +273,7 @@ def show_portfolio(chat_id):
         markup.row(types.KeyboardButton(portfolio))
     markup.row(types.KeyboardButton('Назад'))
     bot.send_message(chat_id, "Выберите услугу:", reply_markup=markup)
+
 
 # Запуск бота
 bot.polling()
