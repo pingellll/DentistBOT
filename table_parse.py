@@ -48,7 +48,7 @@ def close_date(sheet, date, time, color=RED):
         print("chosen date is already RED")
         return 0
     columns[column][line - 1].fill = openpyxl.styles.PatternFill(patternType='solid', fgColor=color)
-    print("succesfuly closed")
+    print("succesfuly closed" if color == RED else "this one is GREEN")
     return 1
 
 
@@ -74,7 +74,7 @@ def parse_data(sheet):
     return result
 
 
-def run_operation(operation=0, data=""):
+def run_operation(operation=0, data="", color=RED):
     # Открываем таблицу с расписанием
     workbook = openpyxl.load_workbook('asos.xlsx')
 
@@ -88,7 +88,7 @@ def run_operation(operation=0, data=""):
 
     elif operation == OPERATION_CLOSE:
         date, time = data.split(DELIMITER)
-        result = close_date(sheet, date, time)
+        result = close_date(sheet, date, time, color)
         workbook.save("asos.xlsx")
         print("saved")
         return result

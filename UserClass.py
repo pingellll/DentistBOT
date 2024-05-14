@@ -7,7 +7,12 @@ def search_recordings(path, id):
         line = f.readline()
         while line != "":
             if line.split()[0] == str(id):
-                id, phone, fname, mname, lname, date, time = line.split()
+                try:
+                    id, phone, fname, mname, lname, date, time = line.split()
+                except ValueError:
+                    id, phone, fname, mname, date, time = line.split()
+                    lname = ""
+
                 result.append(fname + " " + mname + " " + lname + " " + date + " " + time)
             line = f.readline()
 

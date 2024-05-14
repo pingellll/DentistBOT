@@ -151,12 +151,16 @@ def check_active_user(message):
 # Обработка выбора времени и запрос данных для записи
 @bot.message_handler(func=lambda message: check_active_user(message))
 def request_info(message):
+
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    markup.row(types.KeyboardButton("Хотя давайте в другой день"))
+
     global dates, users
     users[message.from_user.id].time = message.text
     date = users[message.from_user.id].date
     time = message.text
-    if run_operation(OPERATION_CLOSE, str(date) + DELIMITER + str(time)):
-        bot.send_message(message.chat.id, "Введите ваше ФИО:")
+    if run_operation(OPERATION_CLOSE, str(date) + DELIMITER + str(time), GREEN):
+        bot.send_message(message.chat.id, "Введите ваше ФИО:", reply_markup=markup)
         bot.register_next_step_handler(message, process_info)
     else:
         bot.send_message(message.chat.id, "Выбранное время уже занято, выберите другое.")
@@ -167,10 +171,16 @@ def end_booking(message, phone):
     global users
     users[message.from_user.id].phone = phone
 
-    users[message.from_user.id].record(RECORD_FILE)
+    result = run_operation(OPERATION_CLOSE, str(users[message.from_user.id].date) + DELIMITER
+                  + str(users[message.from_user.id].time))
+    if result == 1:
+        users[message.from_user.id].record(RECORD_FILE)
 
-    bot.send_message(message.chat.id, "Запись успешно принята!", reply_markup=types.ReplyKeyboardRemove())
-    start(message)  # Возвращение в главное меню
+        bot.send_message(message.chat.id, "Запись успешно принята!", reply_markup=types.ReplyKeyboardRemove())
+        start(message)  # Возвращение в главное меню
+    else:
+        bot.send_message(message.chat.id, "Ой... Кажется, что-то пошло не так. Попробуйте записаться чуть позже")
+        start(message)
 
 
 # Функция для обработки номера телефона
@@ -193,20 +203,45 @@ def process_phone(message):
         bot.register_next_step_handler(message, process_phone)
 
 
+def no_lastname(message):
+    global users
+    users[message.from_user.id].fname = message.text
+    bot.send_message(message.chat.id, "Еще чуть-чуть... Введите свой номер телефона (начиная с +7):",
+                     reply_markup=types.ReplyKeyboardRemove())
+    bot.register_next_step_handler(message, process_phone)
+
+
 # Функция для обработки введенной информации (ФИО)
 def process_info(message):
     # TODO: краш на кривых данных
 
-    global users
+    if message.text == "Хотя давайте в другой день":
+        show_dates(message.chat.id)
 
-    fname, mname, lname = message.text.split()
-    users[message.from_user.id].fname = fname
-    users[message.from_user.id].mname = mname
-    users[message.from_user.id].lname = lname
+    elif message.text == "У меня нет отчества":
+        bot.send_message(message.chat.id, "Хорошо, хорошо... Тогда давайте только имя и фамилию", reply_markup=types.ReplyKeyboardRemove())
 
-    bot.send_message(message.chat.id, "Еще чуть-чуть... Введите свой номер телефона (начиная с +7):",
-                     reply_markup=types.ReplyKeyboardRemove())
-    bot.register_next_step_handler(message, process_phone)
+        bot.register_next_step_handler(message, no_lastname)
+
+    else:
+        global users
+        try:
+            fname, mname, lname = message.text.split()
+            users[message.from_user.id].fname = fname
+            users[message.from_user.id].mname = mname
+            users[message.from_user.id].lname = lname
+
+            bot.send_message(message.chat.id, "Еще чуть-чуть... Введите свой номер телефона (начиная с +7):",
+                             reply_markup=types.ReplyKeyboardRemove())
+            bot.register_next_step_handler(message, process_phone)
+
+        except ValueError:
+
+            markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+            markup.row(types.KeyboardButton("У меня нет отчества"))
+
+            bot.send_message(message.chat.id, "Как как? Извините, не расслышал)", reply_markup=markup)
+            bot.register_next_step_handler(message, process_info)
 
 
 # Отправка вопроса специалисту
