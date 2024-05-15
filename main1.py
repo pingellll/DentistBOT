@@ -6,7 +6,7 @@ from UserClass import *
 # Токен вашего бота
 TOKEN = '7116960867:AAFfHg4W_nqeB980ON60tqcCQf-WZH2uA9Y'
 RECORD_FILE = "patient_records.txt"
-EXPERT_ID = '739758783'
+EXPERT_ID = '429618569'
 QUESTIONS_FILE = "questions.txt"
 
 # Создание объекта бота
