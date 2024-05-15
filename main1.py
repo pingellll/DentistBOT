@@ -23,8 +23,8 @@ portfolios = ["Профессиональная гигиена", "Фториро
 def start(message):
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
     markup.row(types.KeyboardButton('Услуги'), types.KeyboardButton('Записаться'))
-    markup.row(types.KeyboardButton('Связаться'), types.KeyboardButton('Портфолио'))
-    markup.row(types.KeyboardButton('Система лояльности'), types.KeyboardButton('Мои записи'))
+    markup.row(types.KeyboardButton('Связаться'), types.KeyboardButton('Система лояльности'))
+    markup.row(types.KeyboardButton('Мои записи'))
     bot.send_message(message.chat.id, "Выберите пункт меню:", reply_markup=markup)
 
 # Обработка кнопки "Услуги" в главном меню
@@ -64,9 +64,9 @@ def contact_us_main_menu(message):
     bot.register_next_step_handler(message, send_question)
 
 # Обработка кнопки "Портфолио" в главном меню
-@bot.message_handler(func=lambda message: message.text == 'Портфолио')
+'''@bot.message_handler(func=lambda message: message.text == 'Портфолио')
 def portfolio_main_menu(message):
-    show_portfolio(message.chat.id)
+    show_portfolio(message.chat.id)'''
 
 # Обработка кнопки "Система лояльности" в главном меню
 @bot.message_handler(func=lambda message: message.text == 'Система лояльности')
@@ -300,13 +300,13 @@ def give_answer(message):
     start(message)  # Возвращение в главное меню
 
 #Обработка кнопки Портфолио в главном меню
-@bot.message_handler(func=lambda message: message.text in portfolios)
+'''@bot.message_handler(func=lambda message: message.text in portfolios)
 def show_portfolio(chat_id):
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
     for portfolio in portfolios:
         markup.row(types.KeyboardButton(portfolio))
     markup.row(types.KeyboardButton('Назад'))
-    bot.send_message(chat_id, "Выберите услугу:", reply_markup=markup)
+    bot.send_message(chat_id, "Выберите услугу:", reply_markup=markup)'''
 
 
 # Запуск бота
